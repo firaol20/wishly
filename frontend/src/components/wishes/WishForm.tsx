@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Wand2, X } from 'lucide-react';
+import { Wand2, X, Lock, Globe } from 'lucide-react';
 import { itemsApi, aiApi } from '../../services/api';
 import type { WishItem, Category } from '../../types';
 import { Input } from '../ui/Input';
@@ -22,6 +22,7 @@ const schema = z.object({
   tags: z.array(z.string()).optional(),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
   targetDate: z.string().optional(),
+  isPublic: z.boolean().optional(),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -45,7 +46,7 @@ export function WishForm({ open, onClose, wishlistId, editing, onSaved }: WishFo
 
   const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { title: '', whyIWantThis: '', category: 'OTHER', priority: 'MEDIUM', targetDate: '' },
+    defaultValues: { title: '', whyIWantThis: '', category: 'OTHER', priority: 'MEDIUM', targetDate: '', isPublic: false },
   });
 
   useEffect(() => {
@@ -57,10 +58,11 @@ export function WishForm({ open, onClose, wishlistId, editing, onSaved }: WishFo
         category: editing.category,
         priority: editing.priority,
         targetDate: editing.targetDate ? editing.targetDate.split('T')[0] : '',
+        isPublic: editing.isPublic ?? false,
       });
       setTags(editing.tags || []);
     } else {
-      reset({ title: '', whyIWantThis: '', imageUrl: '', category: 'OTHER', priority: 'MEDIUM', targetDate: '' });
+      reset({ title: '', whyIWantThis: '', imageUrl: '', category: 'OTHER', priority: 'MEDIUM', targetDate: '', isPublic: false });
       setTags([]);
     }
     setAiSuggestion(null);
@@ -111,6 +113,7 @@ export function WishForm({ open, onClose, wishlistId, editing, onSaved }: WishFo
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wishes', wishlistId] });
       qc.invalidateQueries({ queryKey: ['wishes-mine'] });
+      qc.invalidateQueries({ queryKey: ['publicDreams'] });
       toast.success('Wish added!');
       onSaved?.();
       onClose();
@@ -127,8 +130,11 @@ export function WishForm({ open, onClose, wishlistId, editing, onSaved }: WishFo
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wishes', wishlistId] });
+      qc.invalidateQueries({ queryKey: ['wishes-mine'] });
+      qc.invalidateQueries({ queryKey: ['publicDreams'] });
       qc.invalidateQueries({ queryKey: ['wish', editing!.id] });
       toast.success('Wish updated');
+      onSaved?.();
       onClose();
     },
     onError: () => toast.error('Failed to update wish'),
@@ -140,6 +146,7 @@ export function WishForm({ open, onClose, wishlistId, editing, onSaved }: WishFo
   };
 
   const imageUrl = watch('imageUrl');
+  const isPublic = watch('isPublic') ?? false;
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
@@ -226,9 +233,41 @@ export function WishForm({ open, onClose, wishlistId, editing, onSaved }: WishFo
 
         <ImageUpload label="Wish Image (optional)" value={imageUrl} onChange={url => setValue('imageUrl', url)} />
 
+        {/* Visibility */}
+        <div className="flex flex-col gap-2">
+          <label className="text-sm font-medium text-stone-700">Visibility</label>
+          <div className="grid grid-cols-2 gap-2.5">
+            {([
+              { value: false, label: 'Private', desc: 'Only visible to you', Icon: Lock, activeCls: 'border-amber-400 bg-amber-50 text-amber-800 shadow-xs' },
+              { value: true,  label: 'Public',  desc: 'Share in Discover feed', Icon: Globe, activeCls: 'border-emerald-400 bg-emerald-50 text-emerald-800 shadow-xs' },
+            ] as const).map(({ value, label, desc, Icon, activeCls }) => {
+              const selected = isPublic === value;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setValue('isPublic', value)}
+                  aria-pressed={selected}
+                  className={`flex flex-col items-center justify-center gap-0.5 p-2.5 rounded-xl border text-center transition-all ${
+                    selected
+                      ? `${activeCls} font-medium`
+                      : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-semibold">
+                    <Icon size={13} />
+                    {label}
+                  </div>
+                  <span className="text-[11px] text-stone-400 leading-tight">{desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="flex gap-2 pt-2">
           <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>Cancel</Button>
-          <Button type="submit" className="flex-1" loading={isPending}>{isEdit ? 'Save changes' : 'Add wish ✨'}</Button>
+          <Button type="submit" className="flex-1" loading={isPending}>{isEdit ? 'Save changes' : 'Add wish'}</Button>
         </div>
       </form>
     </Modal>

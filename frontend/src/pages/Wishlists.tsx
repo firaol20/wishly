@@ -8,6 +8,7 @@ import type { WishItem, Wishlist } from '../types';
 import { WishCard } from '../components/wishes/WishCard';
 import { WishForm } from '../components/wishes/WishForm';
 import { Button } from '../components/ui/Button';
+import { DandelionField } from '../components/3d/DandelionField';
 
 const CATEGORIES = [
   { value: '', label: 'All' },
@@ -95,14 +96,25 @@ export function Wishlists() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 size={32} className="animate-spin text-amber-400" />
-      </div>
+      <>
+        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+          <DandelionField />
+        </div>
+        <div className="relative z-10 flex items-center justify-center h-64">
+          <Loader2 size={32} className="animate-spin text-amber-400" />
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
+      {/* 3D Interactive Dandelion Field */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+        <DandelionField />
+      </div>
+
+      <div className="relative z-10 flex flex-col gap-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -277,6 +289,7 @@ export function Wishlists() {
           </div>
         )}
       </AnimatePresence>
-    </div>
+      </div>
+    </>
   );
 }
